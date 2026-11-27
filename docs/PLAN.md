@@ -1,8 +1,9 @@
 # Plan — Outil d'accès direct aux TRN
 
 > Mis à jour après la rencontre avec la FGV. Principe : **le moins d'effort possible pour les TRN
-> et pour les streamers**. Deux façons de faire une demande : la commande chat et l'extension Twitch
-> (la page Web avec connexion Twitch a été retirée pour simplifier).
+> et pour les streamers**. **Option principale : l'extension Twitch.** La commande chat `!trn` reste
+> disponible mais désactivée par défaut (chuchotements peu fiables : téléphone vérifié, quotas).
+> La page Web avec connexion Twitch a été retirée pour simplifier.
 
 Légende : ✅ fait dans ce dépôt · 🧪 à valider en conditions réelles · ⬜ à faire
 

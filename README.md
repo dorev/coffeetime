@@ -5,9 +5,11 @@ Travailleuses et travailleurs de rue numériques (TRN).
 
 - **Les TRN** changent leur statut (🟢 disponible / 🟡 occupé·e / 🔴 absent·e) d'un clic dans **Discord**,
   et reçoivent les demandes des chaînes dans un salon Discord, avec un bouton « Je m'en occupe ».
-- **Les streamers et leurs mods** demandent un·e TRN de deux façons :
-  1. **Commande chat** `!trn [message]` : le bot efface la commande et répond par chuchotement ;
-  2. **Extension Twitch** : panneau sous le stream, le rôle de mod est fourni par Twitch.
+- **Les streamers et leurs mods** demandent un·e TRN depuis l'**extension Twitch** : un panneau sous le
+  stream, avec le statut en direct pour tout le monde et un bouton de demande visible seulement par le
+  streamer et les mods (rôle fourni par Twitch, rien n'apparaît dans le chat).
+  *Facultatif* : commande chat `!trn` (bot qui efface la commande et répond par chuchotement), désactivée
+  tant que `BOT_SETUP_KEY` est vide.
 - **Les viewers** voient si des TRN sont disponibles (page, widget, incrustation OBS, badge, panneau d'extension)
   et peuvent eux-mêmes rejoindre les TRN.
 - **Tout est enregistré** dans un Google Sheets : statuts, demandes, demandes bloquées (délai de 10 minutes),
@@ -66,7 +68,10 @@ Pour un test complet sur ton ordinateur, voir [`docs/TEST_MANUEL.md`](docs/TEST_
 
 Commandes : `/panneau-statut`, `/statut`, `/chaine ajouter|retirer|liste` (réservées au rôle TRN).
 
-### 2. Twitch (bot de chat)
+### 2. Commande chat `!trn` (facultative)
+
+Pour l'extension seule, sauter cette section : `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` peuvent être
+le Client ID et le Client Secret de l'extension (voir [`docs/TEST_MANUEL.md`](docs/TEST_MANUEL.md)).
 1. <https://dev.twitch.tv/console/apps> → *Register Your Application* :
    redirection `<BASE_URL>/auth/twitch/callback`, catégorie *Chat Bot*, client *Confidential*.
    → `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`.

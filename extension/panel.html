@@ -14,15 +14,19 @@
     <p class="pill" id="status"><span class="dot"></span><span id="status-label">Chargement…</span></p>
     <h1 id="headline">Travailleuses et travailleurs de rue numériques</h1>
     <p id="team-message" class="note" hidden></p>
-    <p class="muted">Des intervenant·e·s disponibles pour parler, sans jugement et en toute confidentialité.</p>
+    <p class="muted small">Des intervenant·e·s pour parler, sans jugement et en toute confidentialité.</p>
     <a id="help-link" class="cta" href="#" target="_blank" rel="noopener">Parler à un·e TRN</a>
 
     <section id="mod-zone" hidden>
       <h2>Réservé au streamer et aux mods</h2>
       <p class="muted small">Les TRN reçoivent le nom de la chaîne, l'heure et ton message. Rien n'apparaît dans le chat.</p>
       <label for="message">Message (facultatif)</label>
-      <textarea id="message" maxlength="300" rows="3"></textarea>
+      <textarea id="message" maxlength="300" rows="2"></textarea>
       <button id="send" class="cta">Demander un·e TRN</button>
+      <p id="share-zone" class="muted small" hidden>
+        Les TRN verront « mod » sans ton pseudo.
+        <button id="share" class="link" type="button">Partager mon pseudo avec les TRN</button>
+      </p>
       <p id="result" class="note" hidden role="status"></p>
     </section>
   </main>

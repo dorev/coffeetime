@@ -23,7 +23,14 @@
     if (info.message) { $("team-message").textContent = info.message; $("team-message").hidden = false; }
     else { $("team-message").hidden = true; }
     $("mod-zone").hidden = !info.can_request;
+    $("share-zone").hidden = !info.can_request || info.identity_shared;
   }
+
+  // Facultatif : le mod peut partager son pseudo (Twitch affiche une fenêtre de confirmation).
+  // Nécessite « Request Identity Link » dans les Capabilities de l'extension.
+  $("share").addEventListener("click", function () {
+    window.Twitch.ext.actions.requestIdShare();
+  });
 
   function refresh() {
     if (!auth) return;

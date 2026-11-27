@@ -59,7 +59,7 @@ def create_app(
     )
 
     chat_bot = None
-    if twitch is not None:
+    if twitch is not None and config.bot_setup_key:  # commande !trn : facultative
         from .twitch_bot import TwitchChatBot
 
         chat_bot = TwitchChatBot(
@@ -334,7 +334,7 @@ def create_app(
     @app.get("/bot/autoriser")
     async def bot_authorize(request: Request, cle: str = ""):
         """Une seule fois : se connecter avec le compte Twitch du bot (voir README)."""
-        if twitch is None or not config.bot_setup_key or not hmac.compare_digest(cle, config.bot_setup_key):
+        if chat_bot is None or not hmac.compare_digest(cle, config.bot_setup_key or ""):
             return PlainTextResponse("Introuvable.", status_code=404)
         state = new_token()
         request.session["twitch_oauth"] = {"state": state}
@@ -346,7 +346,7 @@ def create_app(
     @app.get("/auth/twitch/callback")
     async def twitch_callback(request: Request, code: str = "", state: str = "", error: str = ""):
         pending = request.session.pop("twitch_oauth", None) or {}
-        if twitch is None or error or not code or not tokens_match(pending.get("state"), state):
+        if chat_bot is None or error or not code or not tokens_match(pending.get("state"), state):
             return message_page(request, "Connexion annulée ou expirée",
                                 "La connexion à Twitch n'a pas abouti. Retourne à la page précédente et réessaie.", 400)
         try:
@@ -406,6 +406,7 @@ def create_app(
                 "headline": t.headline, "message": current.message, "url": config.base_url,
                 "registered": channel is not None,
                 "can_request": viewer.can_request and channel is not None,
+                "identity_shared": viewer.user_id is not None or viewer.role == "broadcaster",
             },
             headers=ext_headers(),
         )

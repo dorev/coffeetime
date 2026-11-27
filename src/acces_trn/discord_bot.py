@@ -285,14 +285,16 @@ def register_commands(bot: TrnBot) -> None:
         if bot.chat_bot is not None:
             await bot.chat_bot.add_channel(channel)
         base = bot.config.base_url
-        bot_name = bot.chat_bot.bot_login if bot.chat_bot is not None and bot.chat_bot.bot_login else "NomDuBot"
-        await interaction.followup.send(
-            f"✅ **{channel.display_name}** est inscrite.\n"
-            f"• Commande chat : le streamer tape une fois `/mod {bot_name}` dans son chat.\n"
-            f"• Extension : ajouter le compte « {channel.login} » à la liste de test de l'extension (pilote).\n"
-            f"• Trousse : {base}/trousse?src={channel.login}",
-            ephemeral=True,
-        )
+        lines = [
+            f"✅ **{channel.display_name}** est inscrite.",
+            f"• Extension : ajouter le compte « {channel.login} » à la liste de test de l'extension (pilote), "
+            "puis le streamer installe et active le panneau.",
+        ]
+        if bot.chat_bot is not None:
+            bot_name = bot.chat_bot.bot_login or "NomDuBot"
+            lines.append(f"• Commande chat : le streamer tape une fois `/mod {bot_name}` dans son chat.")
+        lines.append(f"• Trousse : {base}/trousse?src={channel.login}")
+        await interaction.followup.send("\n".join(lines), ephemeral=True)
 
     @chaine.command(name="retirer", description="Retirer une chaîne")
     async def retirer(interaction: discord.Interaction, nom: str) -> None:

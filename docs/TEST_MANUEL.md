@@ -1,188 +1,183 @@
-# Test manuel sur ton ordinateur, avec ton propre Discord
+# Test manuel — extension Twitch + Discord de test
 
-But : valider tout le parcours avec de vrais comptes, sans hébergement.
+But : faire les premières validations avec **ton serveur Discord de test** et **ton compte Twitch de test**,
+le service tournant sur ton ordinateur.
 
-- **Phase A, 100 % local (environ 1 h)** : bot Discord, statut, commande `!trn` sur ta propre chaîne, journal.
-- **Phase B, avec un tunnel HTTPS (environ 45 min)** : l'extension Twitch. Twitch doit pouvoir joindre ton
-  ordinateur en HTTPS.
+Ce qu'on valide :
+- les TRN changent leur statut dans Discord ;
+- le panneau de l'extension affiche ce statut à tout le monde ;
+- le streamer et les mods (et eux seulement) envoient une demande depuis le panneau ;
+- la demande arrive dans Discord ; le délai de 10 minutes s'applique ; tout est enregistré.
 
-Ce qu'il te faut :
-- Python 3.11 ou plus, Git ;
-- ton compte Discord et un serveur de test (créé pour l'occasion) ;
-- ta chaîne Twitch (tu joues le streamer) ;
-- **un 2ᵉ compte Twitch pour le bot**, avec un numéro de téléphone vérifié (obligatoire pour les chuchotements) ;
-- facultatif : un 3ᵉ compte Twitch pour jouer un viewer, ou un·e ami·e.
+Durée : environ 1 h 30 la première fois.
+
+**Il te faut :**
+- un ordinateur avec Python 3.11+ et Git ;
+- un **serveur Discord de test** (que tu crées) ;
+- un **compte Twitch de test** qui joue le **streamer** ;
+- idéalement un **2ᵉ compte Twitch** pour jouer un viewer, puis un mod ;
+- un compte **ngrok** gratuit (tunnel HTTPS : Twitch doit pouvoir joindre ton ordinateur).
+
+Pas besoin de compte bot Twitch ni de téléphone vérifié : la commande `!trn` n'est pas utilisée ici.
 
 ---
 
-## Phase A — Discord + commande chat (local)
+## Étape 1 — Installer le projet (10 min)
 
-### A1. Installer le projet
 ```bash
 git clone <dépôt> acces-trn && cd acces-trn
 git checkout claude/twitch-discord-moderation-bot-c1zyk7
 python -m venv .venv
 source .venv/bin/activate            # Windows : .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                               # doit afficher « passed »
+pytest                               # doit finir par « passed »
 cp .env.example .env                 # Windows : copy .env.example .env
 ```
 
-Dans `.env`, remplir d'abord :
+Dans `.env`, remplir :
 ```
-BASE_URL=http://localhost:8000
-DESTINATION_URL=https://discord.gg/<une invitation vers ton serveur de test>
-SECRET_KEY=<python -c "import secrets; print(secrets.token_urlsafe(48))">
+SECRET_KEY=<résultat de : python -c "import secrets; print(secrets.token_urlsafe(48))">
 AUTH_MODE=password
 ADMIN_PASSWORD=<12 caractères ou plus>
+DESTINATION_URL=https://discord.gg/<invitation vers ton serveur de test>
+REQUEST_COOLDOWN_MINUTES=1           # 1 minute au lieu de 10, pour tester plus vite
 ```
+Laisser `BOT_SETUP_KEY` **vide** : la commande chat reste désactivée.
 
-### A2. Préparer ton serveur Discord de test
-1. Créer un serveur (« TRN test »).
-2. Activer le **Mode développeur** : Paramètres utilisateur → Avancés.
+## Étape 2 — Tunnel HTTPS avec ngrok (10 min)
+
+1. Créer un compte sur <https://ngrok.com>, installer ngrok et le connecter à ton compte
+   (`ngrok config add-authtoken …`, indiqué sur leur site).
+2. Dans le tableau de bord ngrok, réserver ton **domaine gratuit fixe** (ex. `ton-nom.ngrok-free.app`).
+3. Dans un terminal séparé, laisser tourner :
+   ```bash
+   ngrok http --url=ton-nom.ngrok-free.app 8000
+   ```
+4. Dans `.env` : `BASE_URL=https://ton-nom.ngrok-free.app`
+
+## Étape 3 — Serveur Discord de test (15 min)
+
+1. Créer un serveur « TRN test ».
+2. Paramètres utilisateur → Avancés → activer le **Mode développeur**.
 3. Créer un rôle **TRN** et te l'attribuer.
-4. Créer deux salons **privés** (visibles par le rôle TRN seulement) :
-   `#statut-trn` (pour le panneau) et `#demandes-trn` (pour les demandes).
-
-### A3. Créer le bot Discord
-1. <https://discord.com/developers/applications> → **New Application** (« Accès TRN test »).
-2. Onglet **Bot** → **Reset Token** → copier dans `DISCORD_BOT_TOKEN`.
-   Pas besoin d'activer les *Privileged Gateway Intents*.
-3. Onglet **OAuth2 → URL Generator** :
-   - Scopes : `bot` et `applications.commands`.
-   - Permissions : *View Channels*, *Send Messages*, *Embed Links*, *Read Message History*, *Mention Everyone*.
-   - Ouvrir l'URL générée → choisir ton serveur de test → **Autoriser**.
-4. Dans les deux salons privés : *Modifier le salon → Permissions* → ajouter le **bot** (voir le salon et y écrire).
-5. Copier les identifiants (clic droit → *Copier l'identifiant*) :
+4. Créer deux salons **privés** (visibles par le rôle TRN) : `#statut-trn` et `#demandes-trn`.
+5. Créer le bot : <https://discord.com/developers/applications> → **New Application** (« Accès TRN test »)
+   - onglet **Bot** → **Reset Token** → copier dans `DISCORD_BOT_TOKEN` (aucun *Privileged Intent* à activer) ;
+   - onglet **OAuth2 → URL Generator** : scopes `bot` + `applications.commands` ; permissions *View Channels*,
+     *Send Messages*, *Embed Links*, *Read Message History*, *Mention Everyone* ; ouvrir l'URL et choisir ton serveur.
+6. Dans chacun des deux salons privés : *Modifier le salon → Permissions* → ajouter le **bot**.
+7. Copier les identifiants (clic droit → *Copier l'identifiant*) dans `.env` :
    ```
    DISCORD_GUILD_ID=<le serveur>
-   DISCORD_ROLE_ID=<le rôle TRN>        (Paramètres du serveur → Rôles → clic droit sur TRN)
+   DISCORD_ROLE_ID=<le rôle TRN>                 (Paramètres du serveur → Rôles)
    DISCORD_REQUESTS_CHANNEL_ID=<#demandes-trn>
    ```
 
-### A4. Créer l'application Twitch
-1. <https://dev.twitch.tv/console/apps> → **Register Your Application** (connecté avec **ton** compte).
-   - Nom : « Acces TRN test » (doit être unique sur Twitch)
-   - OAuth Redirect URL : `http://localhost:8000/auth/twitch/callback`
-   - Catégorie : *Chat Bot* · Type de client : **Confidential**
-2. **Manage** → copier le *Client ID* et cliquer sur **New Secret** :
+## Étape 4 — Créer l'extension Twitch (20 min)
+
+Connecté avec **ton compte Twitch de test** (le streamer) :
+
+1. <https://dev.twitch.tv/console/extensions> → **Create Extension**.
+   - Nom : « Acces TRN test » (doit être unique sur Twitch) · Type : **Panel** · **Create Extension Version**.
+2. Onglet **Asset Hosting** : *Panel Viewer Path* = `panel.html` · *Panel Height* = `500` → **Save**.
+3. Onglet **Capabilities** :
+   - *Allowlist for URL Fetching Domains* : `https://ton-nom.ngrok-free.app`
+   - *Request Identity Link* : **activé** (permet au mod de partager son pseudo)
+   - **Save**.
+4. Onglet **Access** → *Testing Account Allowlist* : ajouter ton compte streamer et ton 2ᵉ compte → **Save**.
+5. En haut : **Extension Settings** → copier dans `.env` :
    ```
-   TWITCH_CLIENT_ID=...
-   TWITCH_CLIENT_SECRET=...
-   BOT_SETUP_KEY=<une chaîne de 16 caractères ou plus>
+   EXTENSION_CLIENT_ID=<Client ID>
+   EXTENSION_SECRET=<Extension Secret>           (bouton Show ou Create)
+   TWITCH_CLIENT_ID=<le même Client ID>
+   TWITCH_CLIENT_SECRET=<Client Secret>          (sert à retrouver les chaînes ; bouton New Secret si besoin)
    ```
+   L'extension sert aussi d'application Twitch : pas besoin d'en créer une autre.
 
-### A5. Lancer le service
-```bash
-python -m acces_trn
-```
-Tu devrais voir `Bot Discord connecté en tant que …` et un avertissement « Bot Twitch pas encore autorisé »
-(c'est normal, c'est l'étape suivante). Laisse ce terminal ouvert.
+## Étape 5 — Lancer le service et téléverser le panneau (10 min)
 
-### A6. Autoriser le compte bot Twitch
-1. Ouvrir une **fenêtre de navigation privée** (pour ne pas utiliser ta session Twitch).
-2. Aller sur `http://localhost:8000/bot/autoriser?cle=<BOT_SETUP_KEY>`.
-3. Se connecter avec le **compte du bot** → **Autoriser**.
-4. La page « Bot Twitch autorisé » s'affiche ; le terminal indique `Bot Twitch connecté en tant que …`.
-
-### A7. Brancher ta chaîne
-1. Dans Discord, `#statut-trn` : taper `/panneau-statut`, puis épingler le message.
-2. Taper `/chaine ajouter <ta chaîne Twitch>`.
-3. Dans **ton** chat Twitch : `/mod <nom du bot>`.
-4. Sur le compte qui recevra les chuchotements (ton compte), vérifier dans Twitch :
-   *Paramètres → Sécurité et confidentialité → « Bloquer les chuchotements d'inconnus »* **désactivé**.
-
-### A8. Scénarios à valider (phase A)
-
-| # | Action | Résultat attendu |
-|---|---|---|
-| 1 | Discord : clic **🔴 Hors ligne**, puis ouvrir `http://localhost:8000` | Page « TRN hors ligne », ressources d'urgence en premier |
-| 2 | Discord : clic **🟢 Disponible** | Le panneau devient vert avec l'heure de fin ; la page passe au vert après rechargement |
-| 3 | Twitch, sur ta chaîne : `!trn test 1` | La commande disparaît du chat ; tu reçois un chuchotement « ✅ Demande transmise » ; une fiche apparaît dans `#demandes-trn` **avec mention @TRN** |
-| 4 | Discord : clic **Je m'en occupe** sur la fiche | La fiche devient verte avec ton nom ; un 2ᵉ clic répond « déjà prise en charge » |
-| 5 | Twitch : `!trn test 2` tout de suite après | Chuchotement « ⏳ … Attends 10 minutes » ; **aucune** nouvelle fiche dans Discord |
-| 6 | Discord : **🔴 Hors ligne**, attendre 10 min, puis `!trn test 3` | Chuchotement « ⚠️ Aucun·e TRN n'est disponible » ; fiche « (aucun TRN en service) » **sans mention** |
-| 7 | Avec un compte viewer (non mod) : `!trn` | Rien : la commande reste visible, pas de chuchotement, pas de fiche |
-| 8 | Retirer le bot des mods (`/unmod <bot>`), attendre 10 min, puis `!trn test 4` | La commande **reste** dans le chat (le bot ne peut plus l'effacer) mais la demande passe ; événement `suppression_message_echouee` |
-| 9 | Activer « Bloquer les chuchotements d'inconnus », puis `!trn` (après le délai) | Pas de chuchotement, **aucun message public** ; événement `chuchotement_echoue` |
-| 10 | Arrêter le service (Ctrl+C), le relancer, cliquer sur un bouton d'une ancienne fiche ou du panneau | Les boutons fonctionnent encore |
-
-Pour voir le journal sans Google Sheets : la page `http://localhost:8000/admin` (mot de passe `ADMIN_PASSWORD`)
-montre les changements de statut et les compteurs. Tous les événements sont aussi dans la table `events`
-du fichier `data/acces_trn.sqlite3`.
-
-Astuce pour ne pas attendre 10 minutes : mettre `REQUEST_COOLDOWN_MINUTES=1` dans `.env` pendant les tests.
-
-### A9. Google Sheets (facultatif, 10 min)
-Suivre [`integrations/google-sheets/README.md`](../integrations/google-sheets/README.md), remplir
-`SHEETS_WEBHOOK_URL` et `SHEETS_WEBHOOK_SECRET`, relancer. Les événements des scénarios ci-dessus
-apparaissent dans l'onglet « Événements » en quelques secondes. Ceux d'avant sont aussi envoyés :
-rien n'est perdu.
-
----
-
-## Phase B — Extension Twitch (tunnel HTTPS)
-
-Le panneau de l'extension est servi par Twitch en HTTPS et doit joindre ton service en **HTTPS** :
-il faut un tunnel. Prends un tunnel avec une **adresse fixe**, pour ne pas devoir tout reconfigurer à
-chaque relance : par exemple **ngrok**, dont le compte gratuit offre un domaine fixe.
-
-### B1. Tunnel
-1. Installer ngrok, créer un compte et réserver ton domaine gratuit (ex. `ton-nom.ngrok-free.app`).
-2. `ngrok http --url=ton-nom.ngrok-free.app 8000`
-3. Dans `.env` : `BASE_URL=https://ton-nom.ngrok-free.app`
-4. Dans l'application Twitch (étape A4) : **ajouter** la redirection
-   `https://ton-nom.ngrok-free.app/auth/twitch/callback` (garder celle de localhost).
-5. Relancer le service. Vérifier `https://ton-nom.ngrok-free.app` dans le navigateur.
-
-### B2. Créer l'extension (connecté avec **ton** compte)
-1. <https://dev.twitch.tv/console/extensions> → **Create Extension** → nom « Acces TRN test » →
-   type **Panel** → **Create Extension Version**.
-2. **Asset Hosting** : *Panel Viewer Path* : `panel.html` · *Panel Height* : 500.
-3. **Capabilities** → *Allowlist for URL Fetching Domains* : `https://ton-nom.ngrok-free.app` → **Save**.
-4. **Extension Settings** (en haut) : copier le *Client ID* et l'**Extension Secret** (*Show* / *Create*) :
-   ```
-   EXTENSION_CLIENT_ID=...
-   EXTENSION_SECRET=...
-   ```
-   Relancer le service.
-5. Dans `extension/config.js` : `window.TRN_BASE_URL = "https://ton-nom.ngrok-free.app";`
-6. Compresser **le contenu** du dossier `extension/` (les 4 fichiers à la racine du zip, pas le dossier) :
+1. Lancer le service (le tunnel ngrok doit tourner) :
    ```bash
-   cd extension && zip ../extension.zip panel.html panel.js panel.css config.js && cd ..
+   python -m acces_trn
    ```
-7. **Files** → *Upload Version Assets* → `extension.zip`.
-8. **Access** → *Testing Account Allowlist* : ajouter **ta chaîne**, et le compte viewer si tu en as un.
-9. **Status** → **Move to Hosted Test**.
+   Le terminal doit afficher `Bot Discord connecté en tant que …`.
+   Vérifier `https://ton-nom.ngrok-free.app` dans le navigateur (cliquer « Visit Site » si ngrok l'affiche).
+2. Dans un autre terminal (même dossier, environnement activé) :
+   ```bash
+   python -m acces_trn.package_extension
+   ```
+   → crée `dist/extension.zip` déjà configuré avec ton adresse.
+3. Console Twitch → ton extension → onglet **Files** → *Upload Version Assets* → `dist/extension.zip`.
+4. Onglet **Status** → **Move to Hosted Test**.
 
-### B3. Installer le panneau sur ta chaîne (environ 5 clics)
-Console → ton extension → **View on Twitch and Install** → **Installer** → **Configurer** ou **Mes extensions**
-→ **Activer** → **Panneau 1**. Le panneau apparaît sous ton stream, dans « À propos ».
+## Étape 6 — Brancher Discord et ta chaîne (5 min)
 
-### B4. Scénarios à valider (phase B)
+1. Discord, dans `#statut-trn` : `/panneau-statut`, puis épingler le message.
+2. `/chaine ajouter <nom de ta chaîne de test>` → le bot confirme.
+3. Twitch : console → ton extension → **View on Twitch and Install** → **Installer** →
+   **Mes extensions** → **Activer** → **Panneau 1**.
+4. Ouvrir ta chaîne : le panneau apparaît sous le stream (section « À propos »). Pas besoin d'être en direct.
 
-| # | Action | Résultat attendu |
-|---|---|---|
-| 11 | Ouvrir ta chaîne (toi = streamer) | Panneau : statut en direct + champ de message et bouton « Demander un·e TRN » |
-| 12 | Discord : changer le statut | Le panneau suit en moins de 1 min (ou au rechargement) |
-| 13 | Panneau : message + **Demander un·e TRN** | Réponse dans le panneau ; fiche « Via : extension Twitch · <ta chaîne> » dans `#demandes-trn` ; **rien dans le chat** |
-| 14 | Redemander tout de suite (panneau ou `!trn`) | « Attends X minutes » : le délai est commun aux deux options |
-| 15 | Ouvrir ta chaîne avec le compte viewer | Statut visible, **pas** de formulaire de demande |
-| 16 | Nommer le compte viewer mod (`/mod <viewer>`), recharger | Le formulaire apparaît ; la fiche indique « mod (identité non partagée) » ou son pseudo |
+## Étape 7 — Scénarios de validation
 
----
+Coche au fur et à mesure.
+
+| ✓ | # | Qui | Action | Résultat attendu |
+|---|---|---|---|---|
+| ☐ | 1 | TRN | Discord : clic **🔴 Hors ligne** | Panneau Discord rouge ; la page `BASE_URL` affiche « TRN hors ligne » |
+| ☐ | 2 | Streamer | Ouvrir ta chaîne | Panneau : « TRN hors ligne » + zone « Réservé au streamer et aux mods » |
+| ☐ | 3 | TRN | Discord : clic **🟢 Disponible** | Le panneau Twitch passe au vert en moins d'une minute (ou en rechargeant) |
+| ☐ | 4 | Streamer | Panneau : message « test 1 » → **Demander un·e TRN** | Panneau : « ✅ Demande transmise » ; fiche dans `#demandes-trn` **avec mention @TRN**, « Via : extension Twitch · <ta chaîne> » ; **rien dans le chat** |
+| ☐ | 5 | TRN | Discord : **Je m'en occupe** | Fiche verte avec ton nom ; un 2ᵉ clic répond « déjà prise en charge » |
+| ☐ | 6 | Streamer | Redemander tout de suite | « ⏳ … Attends 1 minute » ; **aucune** nouvelle fiche |
+| ☐ | 7 | TRN + streamer | **🔴 Hors ligne**, attendre 1 min, redemander | « ⚠️ Aucun·e TRN n'est disponible » + ressources ; fiche « (aucun TRN en service) » **sans mention** |
+| ☐ | 8 | Viewer (2ᵉ compte) | Ouvrir ta chaîne | Statut visible, **pas** de zone de demande |
+| ☐ | 9 | Streamer | Dans ton chat : `/mod <2ᵉ compte>` | — |
+| ☐ | 10 | Mod (2ᵉ compte) | Recharger la chaîne, envoyer une demande | Fiche « Via : extension Twitch · mod (identité non partagée) » ; lien « Partager mon pseudo » visible |
+| ☐ | 11 | Mod | **Partager mon pseudo** → accepter, attendre 1 min, redemander | La fiche affiche son pseudo Twitch ; le lien de partage disparaît |
+| ☐ | 12 | Streamer | `/unmod <2ᵉ compte>` ; le 2ᵉ compte recharge | La zone de demande disparaît |
+| ☐ | 13 | TRN | Arrêter le service (Ctrl+C), relancer, cliquer sur les boutons d'une ancienne fiche et du panneau | Les boutons fonctionnent encore |
+| ☐ | 14 | TRN | Régler `DEFAULT_DURATION_HOURS=1`, relancer, puis cliquer **🟢** et attendre 1 h | Retour automatique à 🔴 dans Discord et dans le panneau |
+| ☐ | 15 | — | Ouvrir `BASE_URL/admin` (mot de passe `ADMIN_PASSWORD`) | Changements de statut et compteurs visibles |
+
+Le journal complet est dans la table `events` du fichier `data/acces_trn.sqlite3`
+(ou dans le Google Sheets, étape facultative ci-dessous).
+
+## Étape facultative — Google Sheets (10 min)
+
+Suivre [`integrations/google-sheets/README.md`](../integrations/google-sheets/README.md), remplir
+`SHEETS_WEBHOOK_URL` et `SHEETS_WEBHOOK_SECRET`, relancer. Les événements des scénarios (y compris ceux
+d'avant) arrivent dans l'onglet « Événements » : `statut_change`, `demande_envoyee`, `demande_bloquee_delai`,
+`demande_sans_trn`, `demande_refusee`, `demande_prise_en_charge`, `chaine_ajoutee`.
+
+## À noter pendant les tests (pour la suite du projet)
+
+- Le panneau sur **téléphone** (application Twitch) : s'affiche-t-il ?
+- Le texte du panneau est-il clair pour un mod qui ne connaît pas les TRN ?
+- Le délai de mise à jour du statut (≤ 1 min) est-il acceptable ?
+- Combien de clics a demandé l'installation côté streamer ?
 
 ## En cas de problème
 
 | Symptôme | Piste |
 |---|---|
-| Les commandes `/panneau-statut` n'apparaissent pas | Le bot a-t-il la portée `applications.commands` ? Relancer le service, attendre 1 min, recharger Discord (Ctrl+R) |
-| « Réservé aux TRN » | Le rôle TRN n'est pas attribué, ou `DISCORD_ROLE_ID` ne correspond pas |
-| Rien n'arrive dans `#demandes-trn` | Le bot voit-il le salon (permissions du salon privé) ? Bon `DISCORD_REQUESTS_CHANNEL_ID` ? |
-| Pas de mention @TRN | Permission *Mention Everyone* pour le bot, ou rendre le rôle mentionnable |
-| `!trn` ne fait rien | Le bot est-il autorisé (A6) ? La chaîne est-elle inscrite (`/chaine liste`) ? Message du terminal ? |
-| Pas de chuchotement | Téléphone vérifié sur le compte bot ; « Bloquer les chuchotements d'inconnus » désactivé ; voir l'événement `chuchotement_echoue` (le détail donne la raison) |
-| Erreur `redirect_mismatch` chez Twitch | L'adresse de redirection de l'application doit être **exactement** `<BASE_URL>/auth/twitch/callback` |
-| Panneau d'extension vide ou « Chargement… » | `config.js` pointe-t-il vers le tunnel ? Domaine dans l'*Allowlist* ? Tunnel démarré ? Console du navigateur (F12) |
-| Panneau : « jeton invalide » | `EXTENSION_SECRET` / `EXTENSION_CLIENT_ID` ne correspondent pas à l'extension ; relancer après modification |
-| Page d'avertissement ngrok dans le navigateur | Normal avec le compte gratuit : cliquer sur « Visit Site ». Le panneau d'extension envoie l'en-tête qui l'évite |
+| `/panneau-statut` n'apparaît pas | Le bot a-t-il le scope `applications.commands` ? Relancer, attendre 1 min, Ctrl+R dans Discord |
+| « Réservé aux TRN » | Rôle TRN non attribué, ou mauvais `DISCORD_ROLE_ID` |
+| Rien dans `#demandes-trn` | Le bot voit-il ce salon privé ? Bon `DISCORD_REQUESTS_CHANNEL_ID` ? |
+| Pas de mention @TRN | Permission *Mention Everyone* du bot, ou rôle TRN mentionnable |
+| `/chaine ajouter` : erreur Twitch | `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` (Client ID et **Client Secret** de l'extension) |
+| Panneau bloqué sur « Chargement… » | Tunnel ngrok arrêté ? Domaine dans l'*Allowlist* ? Zip refait après changement de `BASE_URL` ? Console du navigateur (F12) |
+| Panneau : pas de zone de demande pour le streamer | Chaîne pas inscrite (`/chaine liste`) |
+| « jeton invalide » (F12) | `EXTENSION_SECRET` ou `EXTENSION_CLIENT_ID` ne correspond pas ; relancer le service après modification |
+| Le pseudo du mod reste masqué | *Request Identity Link* activé ? Désinstaller / réinstaller l'extension sur la chaîne après l'avoir activé |
+| Page d'avertissement ngrok | Normal avec le compte gratuit : « Visit Site ». Le panneau l'évite automatiquement |
+
+---
+
+## Annexe — Commande chat `!trn` (facultative)
+
+Désactivée tant que `BOT_SETUP_KEY` est vide. Pour l'essayer plus tard : compte Twitch dédié au bot
+**avec téléphone vérifié** (chuchotements), `BOT_SETUP_KEY` dans `.env`, redirection
+`<BASE_URL>/auth/twitch/callback` dans l'extension (*OAuth Redirect URL*), puis
+`<BASE_URL>/bot/autoriser?cle=<BOT_SETUP_KEY>` en se connectant avec le compte du bot, et `/mod <bot>`
+dans le chat. Le bot efface la commande et répond uniquement par chuchotement.

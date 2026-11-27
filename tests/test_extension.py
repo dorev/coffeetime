@@ -55,3 +55,28 @@ def test_viewer_cannot_request(twitch_client, store):
 
 def test_extension_disabled(client):
     assert client.get("/ext/info", headers=auth(ext_token())).status_code == 404
+
+
+def test_identity_shared_flag(twitch_client):
+    anon = twitch_client.get("/ext/info", headers=auth(ext_token("moderator"))).json()
+    shared = twitch_client.get("/ext/info", headers=auth(ext_token("moderator", user_id="7"))).json()
+    owner = twitch_client.get("/ext/info", headers=auth(ext_token("broadcaster"))).json()
+    assert (anon["identity_shared"], shared["identity_shared"], owner["identity_shared"]) == (False, True, True)
+
+
+def test_extension_only_mode_without_chat_bot(store, fake_twitch):
+    import httpx
+
+    from acces_trn.twitch_api import TwitchClient
+
+    from .conftest import TWITCH_ENV, make_client
+
+    env = {k: v for k, v in TWITCH_ENV.items() if k != "BOT_SETUP_KEY"}
+    tw = TwitchClient("tw-id", "tw-secret", transport=httpx.MockTransport(fake_twitch.handler))
+    store.add_channel("chaine", "100", "Chaine", "test")
+    client = make_client(env, store, twitch=tw)
+    assert client.app.state.chat_bot is None
+    assert client.get("/bot/autoriser?cle=x").status_code == 404
+    r = client.post("/ext/demande", headers=auth(ext_token("moderator", user_id="7")), json={"message": "ok"})
+    assert r.json()["outcome"] == "sans_trn"
+    assert store.last_counted_request("chaine").requested_by == "lea_mod"
